@@ -8,8 +8,8 @@
 <section id="list" hidden aria-label="Planes near you"></section>
 </main>
 <div id="msg" role="status" hidden></div>
-<div id="tools"><button id="bLine">Line up</button><button id="bCam"></button></div>
-<div id="lineBar" hidden><p>Drag until the blue line sits on the real hills. Pinch to stretch or shrink it.</p><div><button id="lineReset">Reset</button><button id="lineDone" class="go">Done</button></div></div>
+<div id="tools"><button id="bPhoto">Photo</button><button id="bCam"></button></div>
+<div id="lineBar" hidden><p>Drag until the blue line sits on the real hills. Pinch to stretch or shrink it. To tune it as you pan, do this again facing two or three other ways.</p><div><button id="lineReset">Reset</button><button id="lineDone" class="go">Done</button></div></div>
 <button id="hint" hidden></button>
 <article id="card" hidden></article>
 <nav><button data-t="sky" aria-pressed="true">Sky</button><button data-t="list">List</button><button data-t="map">Map</button><button id="bSet">Settings</button></nav>
@@ -20,8 +20,14 @@
 <button id="go" class="go">Start</button><button id="goNo">Start without the camera</button>
 <p class="small">It asks for your location and camera. Neither leaves your phone, apart from a rough position (to about 10 km) used to fetch nearby planes and peak names, and the land map squares for your area.</p>
 </div></div>
+<section id="ride" hidden aria-label="Riding along"><canvas id="rGL"></canvas><canvas id="rOv" aria-label="View from the plane. Drag to look around, tap a sign to hop to that plane."></canvas>
+<header><div><h2 id="rName"></h2><p id="rSub"></p></div><button id="rPhoto">Photo</button><button id="rOff">Get off</button></header><p id="rNote" role="status" hidden></p>
+<footer><button id="rBack">Last plane</button><button id="rView">Outside</button><button id="rNext" class="go">Next plane</button></footer></section>
+<dialog id="shot"><img id="shotI" alt="Your photo with the planes tagged"><div class="btns"><button id="shotX">Discard</button><button id="shotSave">Save</button><button id="shotShare" class="go">Share</button></div></dialog>
 <dialog id="where"><h2>Where are you?</h2><p id="whereS"></p><label for="ap">Use an airport as your spot</label><select id="ap"></select><button id="apGo" class="go">Use this spot</button><button id="apTry">Try my location again</button></dialog>
 <dialog id="set"><header><h2>Settings</h2><button id="setX">Close</button></header>
+<div class="col"><span>Line up the camera<small id="lineS"></small></span><button id="bLine">Line up with the hills</button></div>
+<label class="row"><span>Hill outline<small>Draws a line along the hills over the camera picture</small></span><input type="checkbox" id="oLine"></label>
 <label class="row"><span>Peak names</span><input type="checkbox" id="oPeaks"></label>
 <label class="row"><span>Demo plane<small>A made-up plane circling 3 km above you, for trying things out</small></span><input type="checkbox" id="oDemo"></label>
 <label class="col"><span>Camera width <output id="fovO"></output></span><input type="range" id="oFov" min="45" max="95" step=".5"><small>If signs drift off planes near the edge of the screen, adjust this. Pinching in Line up does the same.</small></label>

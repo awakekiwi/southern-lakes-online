@@ -1,0 +1,108 @@
+import { store, declination, polar, compass, clamp, norm } from './geo.js';
+import { all, feed, poll, look, demo, closest, route } from './planes.js';
+import { land, survey, horizon } from './land.js';
+import { pose, startPose, step } from './pose.js';
+import { sky, drawSky, turnWords, km } from './sky.js';
+import { view, initMap, drawMap, forget } from './map.js';
+import { svg } from './draw.js';
+import AIRPORTS from './airports.json';
+const $ = id => document.getElementById(id), S = $('sky'), V = $('cam'), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let me = null, tab = 'sky', sel = null, stream = null, wantCam = false, demoOn = false, mapDirty = true, lock = null, camBad = '', watch = null, toastTill = 0, toast = '';
+const say = (t, s = 6) => { toast = t; toastTill = Date.now() + s * 1000; };
+
+// ---- where you are
+function moveTo(lat, lon, src) {
+  const far = !me || polar(me.lat, me.lon, lat, lon).d; const first = !me; me = { lat, lon, src }; pose.decl = declination(lat, lon);
+  if (first) { view.lat = lat; view.lon = lon; view.z = 6.6; } if (first || polar(land.lat, land.lon, lat, lon).d > 250) { if (first || far > 250 || !land.ready) survey(lat, lon).then(() => { if (demoOn) demo(true, me, land.ground); }); }
+  if (first || far > 20000) { feed.next = 0; } if (demoOn && far !== 0 && (first || far > 250)) demo(true, me, land.ground); mapDirty = true;
+}
+function locate() {
+  return new Promise(done => { if (!navigator.geolocation) return done('This browser can’t share a location.'); if (watch !== null) navigator.geolocation.clearWatch(watch); let ok = false;
+    watch = navigator.geolocation.watchPosition(p => { ok = true; if (me?.src === 'pick') return; moveTo(p.coords.latitude, p.coords.longitude, 'gps'); done(''); }, e => { if (!ok) done(e.code === 1 ? 'Location is turned off for this page.' : 'Your phone couldn’t find where it is.'); }, { enableHighAccuracy: true, maximumAge: 60000, timeout: 20000 }); });
+}
+$('ap').innerHTML = AIRPORTS.map((a, i) => `<option value="${i}"${a[0] === 'Wānaka' ? ' selected' : ''}>${esc(a[0])}</option>`).join('');
+const askWhere = why => { $('whereS').textContent = why; if (!$('where').open) $('where').showModal(); };
+$('apGo').onclick = () => { const a = AIRPORTS[$('ap').value]; me = null; moveTo(a[2], a[3], 'pick'); $('where').close(); };
+$('apTry').onclick = async () => { $('whereS').textContent = 'Looking for you…'; const old = me; if (me?.src === 'pick') me = null; const e = await locate(); if (e) { me = me || old; $('whereS').textContent = e; } else $('where').close(); };
+$('where').oncancel = e => { if (!me) e.preventDefault(); };
+
+// ---- camera
+async function camera(on) {
+  wantCam = on; if (!on || tab !== 'sky' || document.hidden) { stream?.getTracks().forEach(t => t.stop()); stream = null; V.srcObject = null; V.hidden = true; sky.cam = false; label(); return; } if (stream) return;
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } } }); if (!wantCam || tab !== 'sky') { s.getTracks().forEach(t => t.stop()); return; } stream = s; V.srcObject = s; V.hidden = false; await V.play().catch(() => { }); sky.cam = true; }
+  catch (e) { wantCam = false; say(e.name === 'NotAllowedError' ? 'The camera is turned off for this page, so here’s a drawn sky instead.' : 'Couldn’t open the camera, so here’s a drawn sky instead.', 9); } label();
+}
+const label = () => { $('bCam').textContent = wantCam ? 'Camera off' : 'Camera on'; };
+$('bCam').onclick = () => camera(!wantCam);
+const awake = async () => { try { if (!document.hidden && !lock) { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => lock = null; } } catch { } };
+document.addEventListener('visibilitychange', () => { if ($('start').hidden) { const w = wantCam; camera(w); wantCam = w; if (!document.hidden) { awake(); feed.next = Math.min(feed.next, Date.now() + 500); } } });
+
+async function start(cam) {
+  $('go').disabled = $('goNo').disabled = true; $('go').textContent = 'Finding you…'; const posing = startPose(), loc = locate(); if (cam) await camera(true); else label(); const s = await posing, why = await Promise.race([loc, new Promise(r => setTimeout(r, 9000, 'Still looking for you. You can pick a spot for now.'))]);
+  $('start').hidden = true; awake(); if (!me) askWhere(why); if (!s) say('No compass found here. Drag to look around.', 8); else say('If signs look off to one side, tap Line up.', 8);
+}
+$('go').onclick = () => start(true); $('goNo').onclick = () => start(false);
+
+// ---- tabs
+function show(t) { tab = t; toastTill = 0; for (const b of document.querySelectorAll('nav [data-t]')) b.setAttribute('aria-pressed', b.dataset.t === t); S.hidden = t !== 'sky'; $('map').hidden = t !== 'map'; $('list').hidden = t !== 'list'; $('tools').hidden = t !== 'sky'; if (sky.lineup) endLine(); const w = wantCam; camera(w); wantCam = w; label(); if (t === 'map') feed.next = Math.min(feed.next, Date.now()); mapDirty = true; listAt = 0; panels(true); }
+document.querySelector('nav').onclick = e => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); };
+
+// ---- touching the sky: tap a plane, drag to look (no compass) or to line up
+const pts = new Map(); let moved = 0, gap = 0;
+S.onpointerdown = e => { S.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); if (pts.size === 1) moved = 0; gap = 0; };
+S.onpointermove = e => { const p = pts.get(e.pointerId); if (!p) return; const dx = (e.offsetX - p[0]) / pts.size, dy = (e.offsetY - p[1]) / pts.size, k = 57.3 / sky.F; p[0] = e.offsetX; p[1] = e.offsetY; moved += Math.hypot(dx, dy);
+  if (sky.lineup && !pose.manual) { pose.offAz -= dx * k; pose.offEl = clamp(pose.offEl - dy * k, -25, 25); } else if (pose.manual) { pose.h = norm(pose.h - dx * k / Math.max(.3, Math.cos(pose.p / 57.3))); pose.p = clamp(pose.p + dy * k, -30, 89); }
+  if (pts.size === 2) { const [a, b] = [...pts.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) { if (sky.lineup) setFov(sky.fov * gap / n); else if (!sky.cam) sky.zoom = clamp(sky.zoom * n / gap, .7, 5); } gap = n; } };
+S.onpointerup = S.onpointercancel = e => { if (pts.delete(e.pointerId) && e.type === 'pointerup' && moved < 9 && !pts.size && !sky.lineup) { const h = sky.hits.find(h => e.offsetX > h.x - 4 && e.offsetX < h.x + h.w + 4 && e.offsetY > h.y - 4 && e.offsetY < h.y + h.h + 4); pick(h?.p); } gap = 0; };
+S.onwheel = e => { e.preventDefault(); sky.zoom = clamp(sky.zoom * Math.exp(-e.deltaY / 600), .7, 5); };
+const setFov = v => { sky.fov = clamp(v, 45, 95); $('oFov').value = sky.fov; $('fovO').textContent = Math.round(sky.fov) + '°'; };
+const endLine = () => { sky.lineup = false; $('lineBar').hidden = true; $('tools').hidden = tab !== 'sky'; store.set('fov', sky.fov); };
+$('bLine').onclick = () => { if (!land.ready) return say(land.state || 'The hills haven’t loaded yet.'); if (pose.manual) return say('Lining up needs a phone with a compass.'); pick(null); sky.lineup = true; $('lineBar').hidden = false; $('tools').hidden = true; };
+$('lineReset').onclick = () => { pose.offAz = pose.offEl = 0; setFov(67); }; $('lineDone').onclick = endLine;
+
+function pick(p) { sel = p ? p.id : null; mapDirty = true; panels(true); }
+function find(id) { sel = id; show('sky'); const p = all.get(id); if (pose.manual && p) { pose.h = p.az; pose.p = clamp(p.el - 4, -10, 85); } panels(true); }
+
+// ---- the words
+const ROUTE = p => { const r = route(p); return r ? `${r.from} to ${r.to}` : ''; };
+const WHY = { yes: 'Should be in sight if the sky is clear', hills: 'Behind the hills or too low from here', far: 'Probably too far away to see' };
+function rows(l) { return l.map(p => `<button class="p${p.why === 'yes' ? '' : ' no'}" data-id="${esc(p.id)}">${svg(p.kind)}<div><b>${esc(p.long)}</b><em>${km(p.slant)}</em></div><div><span>${esc(ROUTE(p) || p.sub || 'Local flight')}</span><i>${compass(p.az)}, ${(Math.round(p.alt / 30.48) * 100).toLocaleString('en-NZ')} ft</i></div></button>`).join(''); }
+let listAt = 0, cardKey = '';
+function list(now) {
+  if (tab !== 'list' || now - listAt < 4000) return; listAt = now; const a = [...all.values()].filter(p => p.d !== undefined).sort((x, y) => x.slant - y.slant), see = a.filter(p => p.why === 'yes'), rest = a.filter(p => p.why !== 'yes' && p.d < 6e5), L = $('list'), t = L.scrollTop;
+  const soon = a.map(p => [p, closest(p)]).filter(x => x[1] && x[1].d < 15000 && x[1].s > 50 && !x[0].demo).sort((x, y) => x[1].s - y[1].s).slice(0, 4);
+  L.innerHTML = `<h2>In sight now</h2>${rows(see) || `<p class="none">${feed.at ? 'Nothing close enough to see right now.' : 'Looking for planes…'}</p>`}` + (soon.length ? `<h2>Coming your way</h2>${soon.map(([p, c]) => `<button class="p" data-id="${esc(p.id)}">${svg(p.kind)}<div><b>${esc(p.long)}</b><em>${Math.max(1, Math.round(c.s / 60))} min</em></div><div><span>${esc(ROUTE(p) || p.sub || '')}</span><i>passes ${km(c.d)} away</i></div></button>`).join('')}` : '') + `<h2>Further off or hidden</h2>${rows(rest.slice(0, 60)) || '<p class="none">No others being picked up.</p>'}`; L.scrollTop = t;
+}
+$('list').onclick = e => { const b = e.target.closest('[data-id]'); if (b) pick(all.get(b.dataset.id)); };
+function panels(force) {
+  const p = sel && all.get(sel), C = $('card'), now = Date.now(); list(now); if (sel && !p) sel = null;
+  C.hidden = !p || sky.lineup; if (p) {
+    const c = closest(p), age = Math.round((now - p.t0) / 1000), climb = p.vs > 2 ? 'climbing' : p.vs < -2 ? 'descending' : 'level', r = ROUTE(p), key = p.id + tab; if (key !== cardKey || force) { cardKey = key; C.innerHTML = `<header><div><h2></h2><p></p></div><button aria-label="Close">Close</button></header><dl><div><dt>Height</dt><dd></dd></div><div><dt>Speed</dt><dd></dd></div><div><dt>Distance</dt><dd></dd></div><div><dt>Look</dt><dd></dd></div><div><dt>Heading</dt><dd></dd></div><div><dt>Now</dt><dd></dd></div></dl><p></p><footer>${tab === 'sky' ? '' : '<button class="go">Find it in the sky</button>'}<span></span></footer>`; C.querySelector('header button').onclick = () => pick(null); const f = C.querySelector('footer button'); if (f) f.onclick = () => find(p.id); }
+    C.querySelector('h2').textContent = p.long; C.querySelector('header p').textContent = [r, isNaN(p.name) && p.typeName !== p.long ? p.typeName : ''].filter(Boolean).join(' · ') || p.sub; const v = [`${(Math.round(p.alt / 10) * 10).toLocaleString('en-NZ')} m`, `${Math.round(p.gs * 3.6)} km/h`, km(p.slant), `${compass(p.az)}, ${Math.max(0, Math.round(p.el))}° up`, compass(p.track), climb]; C.querySelectorAll('dd').forEach((d, i) => { if (d.textContent !== v[i]) d.textContent = v[i]; });
+    C.querySelector(':scope > p').textContent = (tab === 'sky' ? WHY[p.why] + '. ' : '') + (c && c.d < 30000 ? `Closest in about ${Math.max(1, Math.round(c.s / 60))} min, ${km(c.d)} away.` : ''); C.querySelector('footer span').textContent = p.demo ? 'Not a real plane' : `Reported ${age} s ago, position worked forward since`;
+  }
+  const H = $('hint'), up = me ? [...all.values()].filter(q => q.why === 'yes').sort((a, b) => a.slant - b.slant) : []; H.hidden = tab !== 'sky' || sky.lineup || !!p || !$('start').hidden; if (!H.hidden) { if (up.length) { H.textContent = `${up.length} in sight. Nearest: ${up[0].name}, ${turnWords(up[0])}`; H.dataset.id = up[0].id; } else { const n = [...all.values()].filter(q => q.d < 3e5).length; H.textContent = !feed.at ? 'Looking for planes…' : n ? `None in sight. ${n} further off or hidden` : 'No planes being picked up near you'; H.dataset.id = ''; } }
+  const M = $('msg'); let m = now < toastTill ? toast : ''; if (!m && me) { if (feed.state === 'bad' && now - feed.at > 90000) m = 'Can’t reach the plane feed. Trying again.'; else if (feed.area === 'old' && polar(me.lat, me.lon, -44.7, 169.14).d > 330000) m = 'The planes relay only covers the lower South Island so far. It needs its update to cover here.'; else if (tab === 'map' && feed.area === 'old') m = 'Showing the lower South Island only until the planes relay is updated.'; else if (tab === 'sky' && land.state) m = land.state; } M.hidden = !m || sky.lineup || !$('start').hidden || tab === 'list'; if (M.textContent !== m) M.textContent = m;
+}
+$('hint').onclick = e => { const id = e.currentTarget.dataset.id; if (id) find(id); else show('list'); };
+
+// ---- settings
+$('bSet').onclick = () => { $('info').textContent = me ? `Your spot: ${me.src === 'pick' ? 'picked by hand' : 'from your phone'}, about ${Math.round(land.ground)} m up. Compass north is ${Math.abs(pose.decl).toFixed(0)}° ${pose.decl > 0 ? 'east' : 'west'} of true north here, which is allowed for.` : ''; $('set').showModal(); }; $('setX').onclick = () => $('set').close();
+$('oPeaks').checked = sky.showPeaks; $('oPeaks').onchange = e => store.set('peaks', sky.showPeaks = e.target.checked);
+$('oDemo').onchange = e => { demoOn = e.target.checked; demo(demoOn, me, land.ground); if (!demoOn && sel === 'demo') pick(null); };
+setFov(sky.fov); $('oFov').oninput = e => setFov(+e.target.value); $('oFov').onchange = () => store.set('fov', sky.fov);
+$('oLinz').value = store.get('linz', ''); $('oLinz').onchange = e => { store.set('linz', e.target.value.trim().replace(/^.*api=/, '')); forget(); mapDirty = true; };
+$('spot').onclick = () => { $('set').close(); askWhere(''); };
+for (const d of [$('set')]) d.onclick = e => { if (e.target === d) d.close(); };
+
+initMap($('map'), pick, () => mapDirty = true);
+const probe = document.createElement('i'); probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px)'; document.body.append(probe); let inset = 0; const measure = () => { inset = probe.offsetHeight || 0; mapDirty = true; }; measure(); addEventListener('resize', measure);
+let last = performance.now(), lookAt = 0, mapAt = 0;
+function tick(t) {
+  requestAnimationFrame(tick); const dt = Math.min(.2, (t - last) / 1000); if (dt < .024) return; last = t; if (!$('start').hidden) return; const now = Date.now(); step(dt); sky.top = 22 + inset;
+  look(me, land.eye, horizon, now); if (me && now >= feed.next) poll(me, tab === 'map').then(() => { mapDirty = true; listAt = 0; });
+  if (tab === 'sky') { if (me) drawSky(S, V, me, sel, now); } else if (tab === 'map' && (mapDirty || now - mapAt > 200)) { mapAt = now; mapDirty = false; drawMap(me, pose.h, sel); }
+  if (now - lookAt > 300) { lookAt = now; panels(); }
+}
+requestAnimationFrame(tick);
+if (/[?&]test/.test(location.search)) window.PL = { all, land, pose, sky, feed, view, moveTo, find, show, get me() { return me; } };

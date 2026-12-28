@@ -1,0 +1,6 @@
+import { build } from 'esbuild'; import fs from 'fs'; import { execSync } from 'child_process';
+const b64 = f => fs.readFileSync(f).toString('base64'), face = ['400', '700'].map(w => `@font-face{font-family:B612;font-weight:${w};font-display:block;src:url(data:font/woff2;base64,${b64(`ref/pl${w}.woff2`)}) format("woff2")}`).join('');
+const js = (await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022', charset: 'utf8' })).outputFiles[0].text;
+const css = (await build({ entryPoints: ['src/app.css'], minify: true, write: false, charset: 'utf8' })).outputFiles[0].text;
+fs.writeFileSync('site/index.html', fs.readFileSync('src/index.html', 'utf8').replace('/*CSS*/', () => face + css).replace('/*JS*/', () => js.replace(/<\/script/g, '<\\/script')));
+fs.writeFileSync('site/manifest.json', JSON.stringify({ name: 'Planes Live', short_name: 'Planes Live', description: 'Hold your phone up to see which planes are in the sky.', start_url: './', scope: './', display: 'standalone', background_color: '#11181d', theme_color: '#11181d', icons: [{ src: 'icon.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }, null, 1)); console.log(fs.statSync('site/index.html').size);

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="mobile-web-app-capable" content="yes"><meta name="robots" content="noindex"><meta name="theme-color" content="#11181d"><title>Planes Live</title><meta name="description" content="Hold your phone up to see which planes are in the sky above New Zealand."><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
+<style>/*CSS*/</style></head><body>
+<video id="cam" playsinline muted autoplay hidden></video>
+<main>
+<canvas id="sky" aria-label="The sky, with a sign on each plane"></canvas>
+<canvas id="map" hidden aria-label="Map of planes"></canvas>
+<section id="list" hidden aria-label="Planes near you"></section>
+</main>
+<div id="msg" role="status" hidden></div>
+<div id="tools"><button id="bLine">Line up</button><button id="bCam"></button></div>
+<div id="lineBar" hidden><p>Drag until the blue line sits on the real hills. Pinch to stretch or shrink it.</p><div><button id="lineReset">Reset</button><button id="lineDone" class="go">Done</button></div></div>
+<button id="hint" hidden></button>
+<article id="card" hidden></article>
+<nav><button data-t="sky" aria-pressed="true">Sky</button><button data-t="list">List</button><button data-t="map">Map</button><button id="bSet">Settings</button></nav>
+<div id="start"><div>
+<div class="sign" aria-hidden="true"><b>P</b><span>Planes<br>Live</span></div>
+<h1>What’s that plane?</h1>
+<p>Hold your phone up to the sky and each plane gets a sign with its flight, height and distance.</p>
+<button id="go" class="go">Start</button><button id="goNo">Start without the camera</button>
+<p class="small">It asks for your location and camera. Neither leaves your phone, apart from a rough position (to about 10 km) used to fetch nearby planes and peak names, and the land map squares for your area.</p>
+</div></div>
+<dialog id="where"><h2>Where are you?</h2><p id="whereS"></p><label for="ap">Use an airport as your spot</label><select id="ap"></select><button id="apGo" class="go">Use this spot</button><button id="apTry">Try my location again</button></dialog>
+<dialog id="set"><header><h2>Settings</h2><button id="setX">Close</button></header>
+<label class="row"><span>Peak names</span><input type="checkbox" id="oPeaks"></label>
+<label class="row"><span>Demo plane<small>A made-up plane circling 3 km above you, for trying things out</small></span><input type="checkbox" id="oDemo"></label>
+<label class="col"><span>Camera width <output id="fovO"></output></span><input type="range" id="oFov" min="45" max="95" step=".5"><small>If signs drift off planes near the edge of the screen, adjust this. Pinching in Line up does the same.</small></label>
+<label class="col"><span>LINZ Basemaps key</span><input id="oLinz" autocomplete="off" spellcheck="false" placeholder="Optional, for aerial photos on the map"></label>
+<button id="spot">Change my spot</button>
+<p class="small" id="info"></p>
+<p class="small">Planes: <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL). Usual routes: <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>. Land heights: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen terrain tiles</a>, including <a href="https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-elevation-or-aerial-imagery-data" target="_blank" rel="noopener">LINZ</a> data, CC BY 4.0. Peaks © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Airports: OurAirports. Lettering: B612.</p>
+<p class="small">For interest only, never for flying or navigation. Some aircraft don’t broadcast their position, and coverage is patchy down low in the hills.</p></dialog>
+<script>/*JS*/</script></body></html>

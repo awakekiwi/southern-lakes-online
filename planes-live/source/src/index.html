@@ -18,7 +18,7 @@
 <h1>What’s that plane?</h1>
 <p>Hold your phone up to the sky and each plane gets a sign with its flight, height and distance.</p>
 <button id="go" class="go">Start</button><button id="goNo">Start without the camera</button>
-<p class="small">It asks for your location and camera. Neither leaves your phone, apart from a rough position (to about 10 km) used to fetch nearby planes and peak names, and the land map squares for your area.</p>
+<p class="small">It asks for your location and camera. Neither leaves your phone, apart from a rough position (to about 10 km) used to fetch nearby planes, peak names and winds, and the land map squares for your area.</p>
 </div></div>
 <section id="ride" hidden aria-label="Riding along"><canvas id="rGL"></canvas><canvas id="rOv" aria-label="View from the plane. Drag to look around, tap a sign to hop to that plane."></canvas>
 <header><div><h2 id="rName"></h2><p id="rSub"></p></div><button id="rPhoto">Photo</button><button id="rOff">Get off</button></header><p id="rNote" role="status" hidden></p>
@@ -28,12 +28,13 @@
 <dialog id="set"><header><h2>Settings</h2><button id="setX">Close</button></header>
 <div class="col"><span>Line up the camera<small id="lineS"></small></span><button id="bLine">Line up with the hills</button></div>
 <label class="row"><span>Hill outline<small>Draws a line along the hills over the camera picture</small></span><input type="checkbox" id="oLine"></label>
+<label class="col"><span>Contrails</span><select id="oTrail"><option value="off">Off</option><option value="real">Where they’d really form</option><option value="all">Behind every plane</option></select><small id="trailS"></small></label>
 <label class="row"><span>Peak names</span><input type="checkbox" id="oPeaks"></label>
 <label class="row"><span>Demo plane<small>A made-up plane circling 3 km above you, for trying things out</small></span><input type="checkbox" id="oDemo"></label>
 <label class="col"><span>Camera width <output id="fovO"></output></span><input type="range" id="oFov" min="45" max="95" step=".5"><small>If signs drift off planes near the edge of the screen, adjust this. Pinching in Line up does the same.</small></label>
 <label class="col"><span>LINZ Basemaps key</span><input id="oLinz" autocomplete="off" spellcheck="false" placeholder="Optional, for aerial photos on the map"></label>
 <button id="spot">Change my spot</button>
 <p class="small" id="info"></p>
-<p class="small">Planes: <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL). Usual routes: <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>. Land heights: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen terrain tiles</a>, including <a href="https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-elevation-or-aerial-imagery-data" target="_blank" rel="noopener">LINZ</a> data, CC BY 4.0. Peaks © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Airports: OurAirports. Lettering: B612.</p>
+<p class="small">Planes: <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL). Winds: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>, CC BY 4.0. Usual routes: <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>. Land heights: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen terrain tiles</a>, including <a href="https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-elevation-or-aerial-imagery-data" target="_blank" rel="noopener">LINZ</a> data, CC BY 4.0. Peaks © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Airports: OurAirports. Lettering: B612.</p>
 <p class="small">For interest only, never for flying or navigation. Some aircraft don’t broadcast their position, and coverage is patchy down low in the hills.</p></dialog>
 <script>/*JS*/</script></body></html>

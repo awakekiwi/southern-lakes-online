@@ -4,6 +4,7 @@ import { pose, project } from './pose.js';
 import { land, horizon } from './land.js';
 import { all, route } from './planes.js';
 import { glyph, C } from './draw.js';
+import { trails, trail, drawTrail } from './trails.js';
 export const sky = { cam: false, fov: store.get('fov', 67), zoom: 1, lineup: false, hits: [], F: 600, showPeaks: store.get('peaks', true), outline: store.get('outline', false) };
 const km = d => d < 9950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 1000) + ' km', box = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t)), rgb = a => `rgb(${a})`;
@@ -25,6 +26,7 @@ export function drawSky(cv, video, me, sel, now, still) {
   if (sky.showPeaks && land.ready) { const used = []; g.font = '12px B612'; g.textAlign = 'left'; for (const k of land.peaks) { if (used.length > 9) break; const p = at(k.az, k.el); if (!p || p.x < 0 || p.x > W || p.y < 90 || p.y > H) continue; if (used.some(x => Math.abs(x - p.x) < 24)) continue; used.push(p.x); g.save(); g.translate(p.x, p.y - 9); g.rotate(-.9); const t = `${k.n}${sky.lineup || k.d < 60000 ? '  ' + Math.round(k.top) + ' m' : ''}`; g.lineWidth = 3; g.strokeStyle = 'rgba(9,20,28,.75)'; g.strokeText(t, 5, 0); g.fillStyle = C.pale; g.fillText(t, 5, 0); g.restore(); g.strokeStyle = C.pale; g.lineWidth = 1.5; g.beginPath(); g.moveTo(p.x, p.y - 1); g.lineTo(p.x, p.y - 8); g.stroke(); } }
   // heading tape
   if (!still) { g.textAlign = 'center'; const tw = Math.min(W, 560), ppd = tw / 90; for (let a = Math.ceil((pose.h - 45) / 15) * 15; a <= pose.h + 45; a += 15) { const x = W / 2 + (a - pose.h) * ppd, k = norm(a), big = k % 45 === 0, y = sky.top || 20; g.globalAlpha = clamp(1.25 - Math.abs(a - pose.h) / 40, 0, 1); g.font = big ? 'bold 15px B612' : '12px B612'; const t = big ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][k / 45] : String(k); g.lineWidth = 3.5; g.strokeStyle = 'rgba(9,20,28,.7)'; g.strokeText(t, x, y); g.fillStyle = big ? C.pale : 'rgba(243,241,231,.85)'; g.fillText(t, x, y); } g.globalAlpha = 1; g.fillStyle = C.sign; g.beginPath(); g.moveTo(W / 2 - 6, (sky.top || 20) + 19); g.lineTo(W / 2 + 6, (sky.top || 20) + 19); g.lineTo(W / 2, (sky.top || 20) + 12); g.fill(); }
+  if (trails.mode !== 'off') for (const p of all.values()) if (p.d < 200000) { const t = trail(p, now); if (t) drawTrail(g, t, q => { const o = polar(me.lat, me.lon, q.lat, q.lon), up = q.alt - land.eye, e = elev(o.d, up); if (e < horizon(o.az)) return null; const s = at(o.az, e); return s && { x: s.x, y: s.y, k: F / Math.hypot(o.d, up) }; }, clamp((sn.el + 9) / 12, .3, 1)); }
   // planes
   const hits = sky.hits = [], list = [...all.values()].filter(p => p.d < 160000 && p.el > -1 || p.id === sel).sort((a, b) => (b.id === sel) - (a.id === sel) || (a.why !== 'yes') - (b.why !== 'yes') || a.d - b.d), signs = [], marks = [];
   for (const p of list) {

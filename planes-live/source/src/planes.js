@@ -34,7 +34,7 @@ export function put(n, now) {
   if (old && n.t0 < old.t0 - 1000) { old.seen = now; return; }
   const o = old && [old.lat, old.lon, old.alt]; Object.assign(p, n, { seen: now, flight: n.flight || p.flight || '', type: n.type || p.type || '' }); p.kind = kindOf(p.type, p.gs / KT); name(p); p.ex = p.ey = p.ez = 0; at(p, now);
   if (o && Math.abs(o[0] - p.lat) < .1 && Math.abs(wrap180(o[1] - p.lon)) < .14) { p.ex = o[0] - p.lat; p.ey = wrap180(o[1] - p.lon); p.ez = o[2] - p.alt; } p.tx = now;
-  const h = p.hist.at(-1); if (!h || Math.abs(h[0] - n.lat0) + Math.abs(h[1] - n.lon0) > .004) { p.hist.push([n.lat0, n.lon0]); if (p.hist.length > 60) p.hist.shift(); } all.set(p.id, p); at(p, now);
+  const h = p.hist.at(-1); if (!h || Math.abs(h[0] - n.lat0) + Math.abs(h[1] - n.lon0) > .004) { p.hist.push([n.lat0, n.lon0, n.alt0, n.t0, n.track, n.gs, n.vs]); if (p.hist.length > 60) p.hist.shift(); } all.set(p.id, p); at(p, now);
 }
 /** Straight on from the last report, easing out any correction so planes glide rather than jump. */
 export function at(p, now) {

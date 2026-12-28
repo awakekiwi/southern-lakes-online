@@ -18,7 +18,7 @@ function moveTo(lat, lon, src) {
 }
 function locate() {
   return new Promise(done => { if (!navigator.geolocation) return done('This browser can’t share a location.'); if (watch !== null) navigator.geolocation.clearWatch(watch); let ok = false;
-    watch = navigator.geolocation.watchPosition(p => { ok = true; if (me?.src === 'pick') return; moveTo(p.coords.latitude, p.coords.longitude, 'gps'); done(''); }, e => { if (!ok) done(e.code === 1 ? 'Location is turned off for this page.' : 'Your phone couldn’t find where it is.'); }, { enableHighAccuracy: true, maximumAge: 60000, timeout: 20000 }); });
+    watch = navigator.geolocation.watchPosition(p => { ok = true; if (me?.src === 'pick') return; const waiting = !me; moveTo(p.coords.latitude, p.coords.longitude, 'gps'); if (waiting && $('where').open) $('where').close(); done(''); }, e => { if (!ok) done(e.code === 1 ? 'Location is turned off for this page.' : 'Your phone couldn’t find where it is.'); }, { enableHighAccuracy: true, maximumAge: 60000, timeout: 20000 }); });
 }
 $('ap').innerHTML = AIRPORTS.map((a, i) => `<option value="${i}"${a[0] === 'Wānaka' ? ' selected' : ''}>${esc(a[0])}</option>`).join('');
 const askWhere = why => { $('whereS').textContent = why; if (!$('where').open) $('where').showModal(); };

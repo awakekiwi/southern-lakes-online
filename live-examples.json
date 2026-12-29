@@ -1,0 +1,9 @@
+{
+  "help": "Copy an item from here into live.json and change the words. Give every item its own id. from and to can be left out. at can be lakefront, tree, town, cardrona, or [latitude, longitude] copied off a map.",
+  "items": [
+    { "id": "hello-1", "kind": "message", "title": "Fireworks at midnight", "text": "Head for the lakefront", "from": "2026-12-31 21:00", "to": "2027-01-01 00:00" },
+    { "id": "stall-1", "kind": "place", "at": "lakefront", "title": "Something on tonight", "text": "A line or two about it.", "link": "https://example.com", "colour": "#ffb020", "to": "2027-01-01 02:00" },
+    { "id": "person-1", "kind": "person", "at": "tree", "name": "Mo", "lines": ["Kia ora!", "Best spot for a photo, this.", "Heard about the man with the rockets?"] },
+    { "id": "bang-1", "kind": "fireworks", "from": "2026-12-31 22:00", "seconds": 60 }
+  ]
+}

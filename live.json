@@ -1,4 +1,8 @@
 {
   "help": "Anything in items shows up in the game within a few minutes, no reload. Kinds: message, place, person, fireworks. Times are Wānaka time. See live-examples.json.",
-  "items": []
+  "items": [
+    { "id": "nye26-mo", "kind": "person", "at": [-44.698643, 169.117186], "name": "Mo", "lines": ["Kia ora!", "Best spot for a photo, this.", "Get down to the lakefront before midnight."], "from": "2026-12-31 18:00", "to": "2027-01-01 00:00" },
+    { "id": "nye26-message", "kind": "message", "title": "Fireworks at midnight", "text": "Set the sky to Live now and head for the lakefront", "from": "2026-12-31 21:00", "to": "2026-12-31 23:50" },
+    { "id": "nye26-warmup", "kind": "fireworks", "from": "2026-12-31 22:00", "seconds": 60 }
+  ]
 }
